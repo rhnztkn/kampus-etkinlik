@@ -14,7 +14,7 @@ npm run dev
 | Komut | Ne yapar |
 |---|---|
 | `npm install` | Paketleri yükler (express, dotenv, cors, mongoose) |
-| `npm run seed` | Veritabanını 6 örnek etkinlikle doldurur (önce siler, sonra ekler) |
+| `npm run seed` | Veritabanını 6 örnek etkinlikle doldurur (önce siler, sonra ekler; 2'si geçmiş tarihli) |
 | `npm run dev` | `node --watch src/server.js` — dosya değişince sunucuyu yeniden başlatır |
 | `npm start` | `node src/server.js` |
 
@@ -36,8 +36,9 @@ Etkinlikler MongoDB'de `kampus` veritabanının `events` collection'ında durur;
 | Dosya | Görev |
 |---|---|
 | `src/config/database.js` | Mongoose bağlantısı |
-| `src/models/event-model.js` | Schema (required, trim, minlength/maxlength, enum, min/default, timestamps) ve `Event` modeli |
-| `src/data/seed-events.js` | 6 örnek etkinlik (id alanı yok, MongoDB `_id` verir) |
+| `src/utils/date.js` | `parseDate` / `formatDate` / `todayStart`: API'de `"GG-AA-YYYY"`, veritabanında `Date` |
+| `src/models/event-model.js` | Schema (required, trim, minlength/maxlength, enum, min/default, timestamps, tarih için set/get) ve `Event` modeli |
+| `src/data/seed-events.js` | 6 örnek etkinlik (id alanı yok, MongoDB `_id` verir; 2'si geçmiş tarihli) |
 | `src/seed.js` | `deleteMany` + `insertMany` |
 
 `id` artık MongoDB'nin `_id`'si (ör. `6af57a00...`). Geçersiz biçimli id de `404` döner.
@@ -46,11 +47,18 @@ Etkinlikler MongoDB'de `kampus` veritabanının `events` collection'ında durur;
 
 | Method | Endpoint | Amaç | Başarılı | Hata | Durum |
 |---|---|---|---|---|---|
-| GET | `/events` | Listeyi getir (`?category=Atölye` isteğe bağlı) | 200 | — | Hazır |
-| GET | `/events/:id` | Tek etkinlik | 200 | 404 | Hazır |
-| POST | `/events` | Yeni etkinlik | 201 | 400 | Hazır |
-| PATCH | `/events/:id` | Güncelle | 200 | 400, 404 | Sprint 9 |
-| DELETE | `/events/:id` | Sil | 204 | 404 | Sprint 9 |
+| GET | `/health` | Sunucu ayakta mı | 200 | — | çalışıyor |
+| GET | `/events` | Listeyi getir, tarihe göre sıralı | 200 | — | çalışıyor |
+| GET | `/events?search=atölye&category=Atölye` | Başlıkta ara (büyük/küçük harf fark etmez) ve/veya kategoriye göre süz | 200 | — | çalışıyor |
+| GET | `/events/upcoming` | Bugün ve sonrası, en yakın önce | 200 · tarihe göre sıralı | — | çalışıyor |
+| GET | `/events/:id` | Tek etkinlik | 200 | 404 | çalışıyor |
+| POST | `/events` | Yeni etkinlik | 201 | 400 | çalışıyor |
+| PATCH | `/events/:id` | Sadece gönderilen alanları güncelle | 200 · güncel kayıt | 400, 404 | çalışıyor |
+| DELETE | `/events/:id` | Sil | 204 · gövde yok | 404 | çalışıyor |
+
+Tarih her yerde `"GG-AA-YYYY"` biçimindedir (ör. `"15-10-2026"`); veritabanında gerçek `Date` olarak tutulur, bu yüzden doğru sıralanır ve `$gte` ile karşılaştırılır. Başka biçim (`"2026-12-20"`) ya da olmayan tarih (`"31-02-2026"`) 400 döner.
+
+PATCH kuralları: boş body → 400 · `_id`, `createdAt`, `updatedAt`, `__v` değiştirilemez → 400 · schema kuralları güncellemede de çalışır (`runValidators`) → 400 · geçersiz ya da olmayan id → 404.
 
 **Status code'lar:** 200 tamam · 201 oluşturuldu · 204 içerik yok · 400 eksik/yanlış veri (schema doğrulaması) · 404 bulunamadı (biçimi geçersiz id dahil) · 500 beklenmeyen sunucu hatası
 
@@ -64,6 +72,8 @@ Beklenmeyen hatalar `app.js` sonundaki hata middleware'ine gider; kullanıcıya 
 
 ## Test
 
-Postman collection: `requests/kampus-api.json` (3. istekteki `_id` GET /events listesinden kopyalandı; seed tekrar çalışınca yeni listeden bir `_id` yazılır).
+Sprint 9 · Collection Runner: Postman › Import → `https://webdersi.vercel.app/test.json` → Run collection (18 istek, 45 test). Sonuç: `requests/run-results.json`. Masada: `newman run https://webdersi.vercel.app/test.json`
+
+Sprint 8 collection'ı: `requests/kampus-api.json` (3. istekteki `_id` GET /events listesinden kopyalandı; seed tekrar çalışınca yeni listeden bir `_id` yazılır).
 
 Kalıcılık testi: `npm run seed` → `npm run dev` → POST /events (201) → Ctrl+C → `npm run dev` → GET /events: yeni kayıt hâlâ listede.
