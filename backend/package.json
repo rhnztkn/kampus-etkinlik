@@ -1,21 +1,24 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Kampüs Etkinlikleri REST API (Express)",
+  "description": "Kampüs Etkinlikleri REST API (Express + MongoDB + JWT)",
   "main": "src/server.js",
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "seed": "node src/seed.js"
+    "seed": "node src/seed.js",
+    "test:auth": "newman run requests/sprint10-auth.json -r cli,json --reporter-json-export requests/sprint10-results.json"
   },
   "keywords": [],
   "author": "Orhan Öztekin",
   "license": "ISC",
   "dependencies": {
+    "bcryptjs": "^3.0.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.0",
     "mongoose": "^8.19.0"
   }
 }
