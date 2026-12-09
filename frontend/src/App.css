@@ -578,3 +578,51 @@ main > .buton {
     margin-left: var(--bosluk-s);
   }
 }
+
+/* ================================================================
+   Sprint 11 eklemeleri: oturum menüsü, kilitli düğme, sahiplik
+   ================================================================ */
+
+/* Giriş yapan kullanıcının adı ve Çıkış düğmesi menünün sağında */
+.menu .oturum {
+  display: flex;
+  align-items: center;
+  gap: var(--bosluk-s);
+  margin-left: auto;
+}
+
+.kullanici-adi {
+  font-weight: 700;
+}
+
+.menu .cikis {
+  min-height: calc(var(--dokunma) - 6px);
+  padding-inline: var(--bosluk-m);
+  background: transparent;
+  border: 2px solid var(--renk-beyaz);
+  color: var(--renk-beyaz);
+}
+
+.menu .cikis:hover {
+  background: var(--renk-ana-derin);
+}
+
+/* İstek sürerken kilitli düğme (çift gönderim olmaz) */
+button:disabled,
+button:disabled:hover {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: var(--renk-ana-derin);
+}
+
+.buton-sil:disabled,
+.buton-sil:disabled:hover {
+  background: var(--renk-hata);
+  filter: none;
+}
+
+/* Yönetim tablosunda sahibi olunmayan satır */
+.baskasina-ait {
+  color: var(--renk-soluk);
+  font-size: 0.9rem;
+}

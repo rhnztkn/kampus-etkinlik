@@ -6,7 +6,9 @@ import eventRoutes from "./routes/event-routes.js";
 const app = express();
 
 // Middleware: her istek route'a gelmeden önce buradan geçer
-app.use(cors()); // frontend'in (5173) istek atmasına izin verir
+// CORS: tarayıcı yalnızca .env'deki CORS_ORIGIN adresinden (frontend, 5173) gelen isteklere izin verir.
+// Ayarsız cors() internetteki her siteye izin verirdi.
+app.use(cors({ origin: process.env.CORS_ORIGIN }));
 app.use(express.json()); // JSON gövdeyi req.body'ye çevirir
 
 // Sağlık kontrolü: sunucu ayakta mı?

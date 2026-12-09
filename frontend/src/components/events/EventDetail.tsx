@@ -4,18 +4,13 @@ import { formatDate } from "../../utils/format-date";
 
 interface EventDetailProps {
   event: CampusEvent;
+  canEdit: boolean; // giriş yapan kullanıcı etkinliğin sahibi mi?
 }
 
-// Sadece çizer: useParams yok, useEvents yok. Ona ne verilirse onu gösterir.
-function EventDetail({ event }: EventDetailProps) {
+// Sadece çizer: useParams yok, istek yok. Ona ne verilirse onu gösterir.
+function EventDetail({ event, canEdit }: EventDetailProps) {
   return (
     <article className="detay">
-      {event.image && (
-        <figure>
-          <img src={event.image} alt={`${event.title} afişi`} width={600} height={400} />
-          <figcaption>{event.title} afişi</figcaption>
-        </figure>
-      )}
       <div>
         <section className="kunye">
           <h2>Etkinlik Künyesi</h2>
@@ -38,9 +33,12 @@ function EventDetail({ event }: EventDetailProps) {
           <Link className="buton" to="/events">
             ← Listeye dön
           </Link>
-          <Link className="buton" to={`/admin/${event.id}/edit`}>
-            Bu etkinliği güncelle
-          </Link>
+          {/* Yalnızca sahibine görünür; asıl kontrol backend'de (403) */}
+          {canEdit && (
+            <Link className="buton" to={`/admin/${event._id}/edit`}>
+              Bu etkinliği güncelle
+            </Link>
+          )}
         </div>
       </div>
     </article>

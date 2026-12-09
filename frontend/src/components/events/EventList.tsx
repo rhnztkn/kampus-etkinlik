@@ -6,7 +6,7 @@ interface EventListProps {
   emptyText?: string;
 }
 
-// Dizi alır, her etkinlik için bir EventCard çizer; key burada, id'den
+// Dizi alır, her etkinlik için bir EventCard çizer; key burada, MongoDB'nin _id'sinden
 function EventList({ events, emptyText = "Henüz etkinlik yok." }: EventListProps) {
   if (events.length === 0) {
     return <p className="sonuc">{emptyText}</p>;
@@ -15,7 +15,7 @@ function EventList({ events, emptyText = "Henüz etkinlik yok." }: EventListProp
   return (
     <section className="etkinlik-listesi">
       {events.map((event) => (
-        <EventCard key={event.id} event={event} />
+        <EventCard key={event._id} event={event} />
       ))}
     </section>
   );

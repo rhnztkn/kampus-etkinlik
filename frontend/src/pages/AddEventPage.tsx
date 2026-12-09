@@ -3,7 +3,7 @@ import { useEvents } from "../context/EventsContext";
 import type { EventFormData } from "../types/campus-event";
 import EventForm from "../components/forms/EventForm";
 
-// /admin/new: aynı form, boş başlangıç değerleriyle
+// /admin/new: aynı form, boş başlangıç değerleriyle (yalnızca giriş yapan kullanıcı)
 const BLANK: EventFormData = {
   title: "",
   category: "",
@@ -18,9 +18,11 @@ function AddEventPage() {
   const navigate = useNavigate();
   const { addEvent } = useEvents();
 
-  function save(data: EventFormData) {
-    addEvent(data);
-    navigate("/admin"); // kayıttan sonra yönetim tablosuna dön
+  // addEvent artık async: API yanıtını bekle, başarılıysa yönetim tablosuna dön.
+  // Hata olursa EventForm yakalar ve mesajı formun üstünde gösterir.
+  async function save(data: EventFormData) {
+    await addEvent(data);
+    navigate("/admin");
   }
 
   return (
@@ -28,7 +30,7 @@ function AddEventPage() {
       <h2 id="ekle-baslik" className="bolum-baslik">
         Etkinlik Ekle
       </h2>
-      <EventForm initialData={BLANK} submitText="Kaydet" onSubmit={save} />
+      <EventForm initialData={BLANK} submitText="Kaydet" pendingText="Gönderiliyor…" onSubmit={save} />
     </section>
   );
 }

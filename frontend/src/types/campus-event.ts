@@ -1,20 +1,28 @@
-// Bir etkinlik neye benzer? (tarif)
+// Bir etkinlik neye benzer? API'nin (backend'in) döndürdüğü biçim
 export type Category = "Seminer" | "Atölye" | "Söyleşi" | "Yarışma";
 
+// Kategori kutularında (filtre ve form) kullanılan sabit liste
+export const CATEGORIES: Category[] = ["Seminer", "Atölye", "Söyleşi", "Yarışma"];
+
 export interface CampusEvent {
-  id: string;
+  _id: string; // MongoDB kimliği: id değil _id
   title: string;
   category: Category;
   capacity: number;
-  date: string; // YYYY-AA-GG
+  date: string; // API biçimi GG-AA-YYYY, ör. "15-10-2026"
   time: string; // SS:DD
   location: string;
   description: string;
-  image?: string; // afiş isteğe bağlı
+  owner: string; // etkinliği oluşturan kullanıcının _id'si
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-// Formun tuttuğu veri: CampusEvent gibi ama id yok.
-// Input her zaman metin verir: kontenjan string, kategori seçilmemişse "".
+// API'ye gönderilen gövde: _id, owner ve zamanlar YOK (owner'ı backend token'dan belirler)
+export type EventInput = Omit<CampusEvent, "_id" | "owner" | "createdAt" | "updatedAt">;
+
+// Formun tuttuğu veri: input her zaman metin verir.
+// Kontenjan string, kategori seçilmemişse "", tarih input type="date" biçiminde YYYY-AA-GG.
 export interface EventFormData {
   title: string;
   category: Category | "";

@@ -14,3 +14,6 @@ dist-ssr
 .vs
 .idea
 .DS_Store
+
+# Ortam değişkenleri (gerçek .env repoya girmez, .env.example girer)
+.env

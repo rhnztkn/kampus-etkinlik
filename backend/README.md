@@ -25,9 +25,10 @@ Sunucu `http://localhost:3000` adresinde açılır. Kontrol: `http://localhost:3
 | Dosya | İçerik | GitHub |
 |---|---|---|
 | `.env` | `PORT=3000`, `MONGODB_URI=<gerçek Atlas adresi>`, `JWT_SECRET=<uzun rastgele>`, `JWT_EXPIRES_IN=1h` | Gitmez (`.gitignore`'da) |
+| `.env` | + `CORS_ORIGIN=http://localhost:5173` (Sprint 11: izin verilen tek frontend adresi) | Gitmez |
 | `.env.example` | Aynı anahtarlar, sahte değerlerle | Gider |
 
-`server.js`'in ilk satırı `import "dotenv/config"`. Ardından `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN` kontrol edilir; biri eksikse sunucu hata yazıp durur (kodda yedek secret yok). Bağlantı `src/config/database.js`'te `process.env.MONGODB_URI` ile kurulur; önce veritabanı, sonra sunucu açılır.
+`server.js`'in ilk satırı `import "dotenv/config"`. Ardından `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CORS_ORIGIN` kontrol edilir; biri eksikse sunucu hata yazıp durur (kodda yedek secret yok). Bağlantı `src/config/database.js`'te `process.env.MONGODB_URI` ile kurulur; önce veritabanı, sonra sunucu açılır.
 
 Secret üretmek için: `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`
 
@@ -64,6 +65,10 @@ Etkinlikler MongoDB'de `kampus` veritabanının `events` collection'ında durur;
 Tarih her yerde `"GG-AA-YYYY"` biçimindedir (ör. `"15-10-2026"`); veritabanında gerçek `Date` olarak tutulur, bu yüzden doğru sıralanır ve `$gte` ile karşılaştırılır. Başka biçim (`"2026-12-20"`) ya da olmayan tarih (`"31-02-2026"`) 400 döner.
 
 PATCH kuralları: boş body → 400 · `_id`, `owner`, `createdAt`, `updatedAt`, `__v` değiştirilemez → 400 · schema kuralları güncellemede de çalışır → 400 · geçersiz ya da olmayan id → 404.
+
+## CORS (Sprint 11)
+
+`app.js`: `app.use(cors({ origin: process.env.CORS_ORIGIN }))`. Ayarsız `cors()` her siteye izin verirdi; artık tarayıcı yalnızca frontend'in adresinden (`http://localhost:5173`) gelen isteklere izin verir. Adres harfi harfine eşleşmeli: sonunda `/` yok, port doğru, `localhost` ile `127.0.0.1` farklı origin'dir.
 
 ## Kimlik ve yetki (Sprint 10)
 

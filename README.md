@@ -1,17 +1,29 @@
-# Kampüs Etkinlikleri API · Sprint 10
+# Kampüs Etkinlikleri · Sprint 11 (full-stack)
 
 Orhan Öztekin · 2416501017
 
-Aynı repoda iki uygulama var: `frontend/` (React + Vite, bu sprintte değişmedi) ve `backend/` (Node + Express + Mongoose). Sprint 8 ile etkinlikler bellekteki diziden **MongoDB Atlas**'a taşındı: sunucu kapanıp açılınca POST ile eklenen kayıtlar kaybolmaz. Sprint 9 ile tam CRUD tamamlandı: etkinlik güncellenir (PATCH), silinir (DELETE), başlıkta aranır (`?search`) ve yaklaşan etkinlikler ayrı listelenir (`/events/upcoming`). Sprint 10 ile **kayıt, giriş ve JWT** geldi: kullanıcı kaydolur, giriş yapıp token alır; etkinlik oluşturmak, değiştirmek ve silmek token ister; bir etkinliği yalnızca sahibi (`owner`) değiştirebilir. Okuma (GET) eskisi gibi serbesttir.
+Aynı repoda yan yana iki uygulama var: `frontend/` (React + TypeScript + Vite) ve `backend/` (Node + Express + Mongoose). **Sprint 11 ile arayüz kendi API'mizle konuşuyor:** sahte veri (`frontend/src/data`) silindi; liste, detay, kayıt, giriş, ekleme, düzenleme ve silme backend'e Axios ile gidiyor. Sprint 8 ile etkinlikler bellekteki diziden **MongoDB Atlas**'a taşındı: sunucu kapanıp açılınca POST ile eklenen kayıtlar kaybolmaz. Sprint 9 ile tam CRUD tamamlandı: etkinlik güncellenir (PATCH), silinir (DELETE), başlıkta aranır (`?search`) ve yaklaşan etkinlikler ayrı listelenir (`/events/upcoming`). Sprint 10 ile **kayıt, giriş ve JWT** geldi: kullanıcı kaydolur, giriş yapıp token alır; etkinlik oluşturmak, değiştirmek ve silmek token ister; bir etkinliği yalnızca sahibi (`owner`) değiştirebilir. Okuma (GET) eskisi gibi serbesttir.
 
 ## Çalıştırma komutları
 
+İki ayrı sunucu, iki terminal; ikisi de açık olmalı. Önce iki klasörde de `.env.example`'ı `.env` olarak kopyalayıp doldurun (aşağıda).
+
 ```bash
+# 1. terminal: backend (http://localhost:3000)
 cd backend
 npm install
 npm run seed
 npm run dev
+
+# 2. terminal: frontend (http://localhost:5173)
+cd frontend
+npm install
+npm run dev
 ```
+
+Frontend komutları: `npm run dev` (Vite, 5173) · `npm run build` (tsc + vite build) · `npm run lint` (oxlint).
+
+Backend komutları:
 
 | Komut | Ne yapar |
 |---|---|
@@ -27,15 +39,54 @@ Sunucu `http://localhost:3000` adresinde açılır. Kontrol: `http://localhost:3
 | Dosya | İçerik | GitHub |
 |---|---|---|
 | `backend/.env` | `PORT=3000`, `MONGODB_URI=<gerçek Atlas adresi>/kampus`, `JWT_SECRET=<128 karakter rastgele>`, `JWT_EXPIRES_IN=1h` | Gitmez (`.gitignore`'da, git geçmişinde de yok) |
-| `backend/.env.example` | Aynı anahtarlar, sahte değerlerle (`JWT_SECRET=buraya-uzun-rastgele-bir-deger-yazin`) | Gider |
+| `backend/.env` | + `CORS_ORIGIN=http://localhost:5173` (izin verilen tek frontend adresi) | Gitmez |
+| `backend/.env.example` | Aynı anahtarlar, sahte değerlerle (`JWT_SECRET=buraya-uzun-rastgele-bir-deger-yazin`, `CORS_ORIGIN=http://localhost:5173`) | Gider |
+| `frontend/.env` | `VITE_API_BASE_URL=http://localhost:3000` | Gitmez (`frontend/.gitignore`'da) |
+| `frontend/.env.example` | `VITE_API_BASE_URL=http://localhost:3000` | Gider |
 
-Temiz klonda: `backend/.env.example`'ı `backend/.env` olarak kopyalayın, gerçek `MONGODB_URI`'yi ve yeni bir `JWT_SECRET` yazın. Secret üretmek için:
+Temiz klonda: `backend/.env.example`'ı `backend/.env` olarak kopyalayın, gerçek `MONGODB_URI`'yi ve yeni bir `JWT_SECRET` yazın; `frontend/.env.example`'ı da `frontend/.env` olarak kopyalayın. `.env` değişince Vite'ı durdurup yeniden başlatın (Vite yalnızca `VITE_` ile başlayan değişkenleri tarayıcıya verir). Secret üretmek için:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 ```
 
-Bağlantı adresi ve secret yalnızca `process.env` ile okunur; kodda yedek değer (`|| "..."`) yoktur. `server.js` açılırken `MONGODB_URI`, `JWT_SECRET` ya da `JWT_EXPIRES_IN` eksikse hata yazıp durur. Kodda, README'de veya Postman collection'ında gerçek adres, şifre ya da secret yoktur.
+Bağlantı adresi ve secret yalnızca `process.env` ile okunur; kodda yedek değer (`|| "..."`) yoktur. `server.js` açılırken `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN` ya da `CORS_ORIGIN` eksikse hata yazıp durur. API adresi frontend'de yalnızca `import.meta.env.VITE_API_BASE_URL`'den okunur; kodda `http://localhost:3000` ya da yedek adres yoktur. Kodda, README'de veya Postman collection'ında gerçek adres, şifre ya da secret yoktur.
+
+## Frontend · API bağlantısı (Sprint 11)
+
+```
+frontend/src/
+  api/client.ts           Tek ortak Axios istemcisi: baseURL = VITE_API_BASE_URL, request interceptor
+                          (localStorage'daki token'ı Authorization: Bearer … olarak ekler), getErrorMessage
+  api/event-service.ts    getEvents(filtre), getUpcomingEvents, getEventById, createEvent, updateEvent, deleteEvent
+  api/auth-service.ts     register, login, getCurrentUser (GET /auth/me)
+  context/AuthContext     user, loading, login (token → localStorage), logout (token silinir)
+  context/EventsContext   events + loading + error; açılışta GET /events; add/update/delete önce API, sonra state
+  components/auth/ProtectedRoute   loading → "Yükleniyor…", user yoksa /login'e, varsa sayfa
+  components/common/StatusMessage  "Yükleniyor…" ve role="alert" hata kutusu
+  types/                  CampusEvent (_id, owner, tarih GG-AA-YYYY), EventInput, User
+  utils/format-date.ts    apiDateToInput ("15-10-2026" → "2026-10-15"), inputDateToApi (tersi), formatDate
+  data/                   SİLİNDİ (sahte liste yok)
+```
+
+Kurallar: bütün istekler Axios ile ve tek istemciden (`fetch` yok); component'ler Axios'u doğrudan çağırmaz, servis fonksiyonlarını çağırır. Hata mesajları: yanıt yok → "Sunucuya ulaşılamadı." · 401 → "Giriş yapmalısınız." · 403 → "Bu etkinlik size ait değil." · 404 → "Kayıt bulunamadı." · diğerleri → backend'in `error.message`'ı.
+
+| Sayfa | Veri | Durumlar |
+|---|---|---|
+| Ana sayfa `/` | `GET /events/upcoming` (yaklaşan ilk 2) | Yükleniyor · hata · "Şu an yaklaşan bir etkinlik yok." |
+| Liste `/events` | EventsContext (`GET /events`); arama/kategori değişince `GET /events?search=…&category=…` (süzmeyi backend yapar, 300 ms bekleyip) | Yükleniyor · hata · "Henüz etkinlik yok." · "Aramanıza uygun etkinlik bulunamadı." |
+| Detay `/events/:id` | Sayfa kendi isteğini atar: `GET /events/:id` | Yükleniyor · hata · olmayan etkinlikte "Kayıt bulunamadı." · "Bu etkinliği güncelle" yalnızca sahibine |
+| Giriş `/login` | `POST /auth/login` → token localStorage'a, kullanıcı AuthContext'e → `/admin` | 401 → "E-posta ya da şifre hatalı." (form temizlenmez) · istek sürerken düğme kilitli "Giriş yapılıyor…" |
+| Kayıt `/register` | `POST /auth/register` → aynı bilgilerle giriş → `/admin` | 409 → "Bu e-posta zaten kayıtlı." · düğme kilidi |
+| Yönetim `/admin` (giriş ister) | EventsContext | Düzenle/Sil yalnızca `owner === user._id` olan satırda; diğerlerinde "Başkasına ait" · Sil önce onay ister, sonra API, sonra listeden çıkar |
+| Ekle `/admin/new` (giriş ister) | `POST /events` (owner gönderilmez; kontenjan sayı, tarih GG-AA-YYYY) → backend'in yanıtı listeye eklenir | "Gönderiliyor…" ile kilitli düğme: çift tıklama tek kayıt · hata formun üstünde, yazılanlar silinmez |
+| Düzenle `/admin/:id/edit` (giriş ister) | `GET /events/:id` ile dolar (tarih kutuya YYYY-AA-GG), `PATCH /events/:id` → listede eskisi yenisiyle değişir | Sahibi değilse form yerine "Bu etkinlik size ait değil." |
+
+Oturum: menü giriş yapılmamışken Ana Sayfa · Etkinlikler · Giriş · Kayıt; giriş yapılmışken Ana Sayfa · Etkinlikler · Yönetim · kullanıcının adı · Çıkış. Sayfa yenilenince token localStorage'da durduğu için `GET /auth/me` ile kullanıcı geri yüklenir; 401 dönerse (süresi dolmuş) token silinir. Çıkış token'ı siler, adı kaldırır ve ana sayfaya döner. Form alanlarının id'leri: `title, category, date, time, location, capacity, description` ve `name, email, password`.
+
+**CORS:** backend `app.js`'te `cors({ origin: process.env.CORS_ORIGIN })`: tarayıcı yalnızca `http://localhost:5173`'ten gelen isteklere izin verir; başka bir origin'den (ör. `http://127.0.0.1:5173`) istek konsolda "blocked by CORS policy" ile engellenir. Postman tarayıcı olmadığı için CORS'a takılmaz.
+
+**Test (Sprint 11):** gerçek Chrome ile uçtan uca 62 kontrol geçti: liste/detay API'den · yükleniyor, boş liste, hata (backend kapalı) ve "bulunamadı" · arama ve kategori parametreli `/events` isteği · kayıt, aynı e-posta, yanlış şifre · menüde ad, yenilemede kalıyor, çıkış token'ı siliyor · giriş yapmadan `/admin/new` → `/login` · ekleme (Kaydet'e art arda basınca tek POST, owner token'dan) · düzenleme ve silme listeyi yenilemeden güncelliyor · başka kullanıcıda Düzenle/Sil yok, düzenleme adresini elle açınca mesaj · farklı origin CORS ile engelleniyor.
 
 ## Veri katmanı
 

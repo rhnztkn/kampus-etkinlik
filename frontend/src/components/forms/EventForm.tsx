@@ -1,15 +1,19 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import type { Category, EventFormData, EventFormErrors } from "../../types/campus-event";
+import { CATEGORIES } from "../../types/campus-event";
+import type { EventFormData, EventFormErrors } from "../../types/campus-event";
+import { getErrorMessage } from "../../api/client";
 import { validateEvent } from "../../utils/validate-event";
 
 interface EventFormProps {
   initialData: EventFormData;
   submitText: string;
-  onSubmit: (data: EventFormData) => void;
+  pendingText?: string; // istek sürerken düğmede yazan metin
+  onSubmit: (data: EventFormData) => Promise<void>;
 }
 
-// Formdaki yedi alanın tarifi: hangi alan, hangi etiket, hangi kutu türü
+// Formdaki yedi alanın tarifi: hangi alan, hangi etiket, hangi kutu türü.
+// Alanların id'si sözleşmedeki gibi: title, category, date, time, location, capacity, description
 interface FieldSpec {
   name: keyof EventFormData;
   label: string;
@@ -28,15 +32,17 @@ const FIELD_SPECS: FieldSpec[] = [
   { name: "description", label: "Açıklama", kind: "textarea" },
 ];
 
-const CATEGORY_OPTIONS: Category[] = ["Seminer", "Atölye", "Söyleşi", "Yarışma"];
-
 type FieldElement = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 // Controlled form: bütün değerler tek state nesnesinde (data).
-// Form kaydetmeyi bilmez; hatasız veriyi onSubmit ile sayfaya verir.
-function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
+// Form kaydetmeyi bilmez; hatasız veriyi onSubmit ile sayfaya verir ve sonucu bekler.
+function EventForm({ initialData, submitText, pendingText = "Gönderiliyor…", onSubmit }: EventFormProps) {
   const [data, setData] = useState<EventFormData>(initialData);
   const [errors, setErrors] = useState<EventFormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [serverError, setServerError] = useState("");
+  // Çift tıklamada ikinci gönderimi, düğme kilitlenmeden önce bile durdurur
+  const busy = useRef(false);
 
   // Tek handleChange yedi alana da yeter: hangi alanın değiştiğini name söyler
   function handleChange(e: ChangeEvent<FieldElement>) {
@@ -44,29 +50,41 @@ function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
     setData((prev) => ({ ...prev, [name]: value }));
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy.current) return;
     const problems = validateEvent(data);
     setErrors(problems);
     if (Object.keys(problems).length > 0) return; // hata varsa yukarı bildirilmez
-    onSubmit(data);
+
+    busy.current = true;
+    setSubmitting(true); // istek sürerken düğme kilitli
+    setServerError("");
+    try {
+      await onSubmit(data); // başarılıysa sayfa yönetim sayfasına geçer
+    } catch (err) {
+      // 400, 401, 403…: mesaj formun üstünde, yazılanlar silinmez, düğme yeniden açılır
+      setServerError(getErrorMessage(err));
+      busy.current = false;
+      setSubmitting(false);
+    }
   }
 
   function renderControl(spec: FieldSpec) {
     const shared = {
-      id: `etkinlik-${spec.name}`,
+      id: spec.name,
       name: spec.name,
       value: data[spec.name],
       onChange: handleChange,
       "aria-invalid": errors[spec.name] ? true : undefined,
-      "aria-describedby": `etkinlik-${spec.name}-hata`,
+      "aria-describedby": `${spec.name}-hata`,
     };
 
     if (spec.kind === "select") {
       return (
         <select {...shared}>
           <option value="">Seçiniz</option>
-          {CATEGORY_OPTIONS.map((name) => (
+          {CATEGORIES.map((name) => (
             <option key={name}>{name}</option>
           ))}
         </select>
@@ -80,18 +98,21 @@ function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
 
   return (
     <>
+      {serverError && <p className="mesaj mesaj-hata" role="alert">{serverError}</p>}
       <p className="bilgi-notu">Yıldızlı (*) alanların hepsi zorunludur.</p>
       <form className="form" onSubmit={handleSubmit} noValidate>
         {FIELD_SPECS.map((spec) => (
           <div className="alan" key={spec.name}>
-            <label htmlFor={`etkinlik-${spec.name}`}>{spec.label} *</label>
+            <label htmlFor={spec.name}>{spec.label} *</label>
             {renderControl(spec)}
-            <span id={`etkinlik-${spec.name}-hata`} className="hata-metni">
+            <span id={`${spec.name}-hata`} className="hata-metni">
               {errors[spec.name]}
             </span>
           </div>
         ))}
-        <button type="submit">{submitText}</button>
+        <button type="submit" disabled={submitting}>
+          {submitting ? pendingText : submitText}
+        </button>
       </form>
     </>
   );

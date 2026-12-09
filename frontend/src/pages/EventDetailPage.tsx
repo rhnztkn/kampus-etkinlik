@@ -1,25 +1,67 @@
-import { useParams } from "react-router-dom";
-import { useEvents } from "../context/EventsContext";
-import { findEventById } from "../utils/filter-events";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { getErrorMessage } from "../api/client";
+import { getEventById } from "../api/event-service";
+import { useAuth } from "../context/AuthContext";
+import type { CampusEvent } from "../types/campus-event";
 import EventDetail from "../components/events/EventDetail";
-import NotFoundPage from "./NotFoundPage";
+import { ErrorMessage, Loading } from "../components/common/StatusMessage";
 
-// Garson: adresteki numaraya bakar, etkinliği listede bulur; yoksa "bulunamadı"
+// Detay listeden bulunmaz: sayfa adresteki id ile kendi verisini API'den ister.
+// Adres doğrudan açılsa ya da sayfa yenilense de aynı ekran gelir.
 function EventDetailPage() {
-  const { id = "" } = useParams(); // /events/event-2 → "event-2"
-  const { events } = useEvents();
-  const found = findEventById(events, id);
+  const { id = "" } = useParams();
+  const { user } = useAuth();
+  const [event, setEvent] = useState<CampusEvent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  if (!found) {
-    return <NotFoundPage />;
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const found = await getEventById(id);
+        if (active) {
+          setEvent(found);
+          setError("");
+        }
+      } catch (err) {
+        // Olmayan etkinlikte backend 404 döner → "Kayıt bulunamadı."
+        if (active) setError(getErrorMessage(err));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [id]); // adresteki id değişince yeniden iste
+
+  if (loading) return <Loading />;
+
+  if (error || !event) {
+    return (
+      <section aria-labelledby="detay-baslik">
+        <h2 id="detay-baslik" className="bolum-baslik">
+          Etkinlik Detayı
+        </h2>
+        <ErrorMessage message={error} />
+        <Link className="buton" to="/events">
+          ← Listeye dön
+        </Link>
+      </section>
+    );
   }
+
+  const isOwner = user !== null && event.owner === user._id;
 
   return (
     <section aria-labelledby="detay-baslik">
       <h2 id="detay-baslik" className="bolum-baslik">
-        {found.title}
+        {event.title}
       </h2>
-      <EventDetail event={found} />
+      <EventDetail event={event} canEdit={isOwner} />
     </section>
   );
 }

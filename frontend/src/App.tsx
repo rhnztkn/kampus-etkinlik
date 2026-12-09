@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router-dom";
 import Header from "./components/layout/Header";
 import Navigation from "./components/layout/Navigation";
 import Footer from "./components/layout/Footer";
+import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 // Herkese açık sayfalar
 import HomePage from "./pages/HomePage";
@@ -13,7 +14,7 @@ import EventDetailPage from "./pages/EventDetailPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-// Yönetim sayfaları
+// Yönetim sayfaları (giriş ister)
 import AdminPage from "./pages/AdminPage";
 import AddEventPage from "./pages/AddEventPage";
 import EditEventPage from "./pages/EditEventPage";
@@ -36,9 +37,10 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/admin/new" element={<AddEventPage />} />
-          <Route path="/admin/:id/edit" element={<EditEventPage />} />
+          {/* Giriş yapmayan kullanıcı bu üç sayfada giriş sayfasına gönderilir */}
+          <Route path="/admin" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
+          <Route path="/admin/new" element={<ProtectedRoute><AddEventPage /></ProtectedRoute>} />
+          <Route path="/admin/:id/edit" element={<ProtectedRoute><EditEventPage /></ProtectedRoute>} />
 
           {/* Yukarıdakilerin hiçbiri değilse */}
           <Route path="*" element={<NotFoundPage />} />
